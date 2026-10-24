@@ -6,8 +6,8 @@ Rectangle {
     property var samples: []
     property real progress: 0
     signal seekRequested(real fraction)
-    color: "#0d1525"
-    radius: 12
+    color: "#181818"
+    radius: 8
     implicitHeight: 96
     Canvas {
         id: canvas
@@ -18,16 +18,16 @@ Rectangle {
         onPaint: {
             const ctx = getContext("2d");
             ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = "#26344a";
+            ctx.fillStyle = "#333333";
             ctx.fillRect(0, height / 2, width, 1);
             const n = waveform.samples.length;
             for (let i = 0; i < n; i++) {
                 const bar = Math.max(1, Math.min(1, waveform.samples[i]) * height);
-                ctx.fillStyle = i / n <= waveform.progress ? "#76dfbf" : "#52718c";
+                ctx.fillStyle = i / n <= waveform.progress ? "#1ed760" : "#737373";
                 ctx.fillRect(i * width / n, (height - bar) / 2, Math.max(1, width / n - 1), bar);
             }
             if (n) {
-                ctx.fillStyle = "#eefaf7";
+                ctx.fillStyle = "#ffffff";
                 ctx.fillRect(width * waveform.progress, 0, 1, height);
             }
         }

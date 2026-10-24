@@ -57,8 +57,10 @@ No hay transcodificación en directo. A 192 kbit/s el audio consume aproximadame
 quickshell -p client
 ```
 
-Introduce `http://IP-DEL-SERVIDOR:8080`, pulsa **Conectar** y selecciona una
-canción. Puedes pausar, cambiar el volumen y buscar en la pista.
+Introduce `http://IP-DEL-SERVIDOR:8080`, pulsa **Conectar servidor** y selecciona
+una canción. La búsqueda de la parte superior filtra la biblioteca; también puedes
+ir a la canción anterior o siguiente del catálogo, pausar, cambiar el volumen y
+buscar en la pista.
 Para probar todo en un único equipo, usa `http://127.0.0.1:8080`.
 
 Quickshell inicia `client/engine.py`; este inicia una instancia de mpv sin interfaz
@@ -79,7 +81,7 @@ a seleccionar la canción. Usa preferentemente Ethernet para el servidor.
 
 ## Espectro, análisis y ecualización
 
-La interfaz tiene biblioteca lateral, carátula y una barra de reproducción fija.
+La interfaz, inspirada en un reproductor musical de escritorio, tiene biblioteca lateral oscura, acentos verdes, carátula y una barra de reproducción fija.
 Las portadas se extraen de las imágenes incrustadas en el archivo. Para vídeos sin
 carátula se utiliza un fotograma; si no hay imagen, aparece un diseño de disco.
 Título, artista y álbum se leen de las etiquetas, cuando existen. No se consultan
@@ -102,7 +104,8 @@ RMS/pico/cresta se calculan sobre la decodificación estéreo a 48 kHz en coma f
 antes del EQ y del volumen; no son LUFS ni true peak. Un bitrate desconocido se
 muestra como no disponible, no se sustituye por el bitrate total del vídeo.
 
-- **Reproductor:** espectro animado con 64 bandas logarítmicas de 20 Hz a 20 kHz.
+- **Inicio:** lista de canciones con búsqueda y selección directa. El desplegable «Análisis en directo» muestra el espectro, los niveles y la forma de onda navegable de la canción actual sin cambiar de pantalla.
+- **Análisis del audio:** espectro animado con 64 bandas logarítmicas de 20 Hz a 20 kHz.
 - **Análisis del audio:** energía relativa de graves (20–250 Hz), medios
   (250 Hz–4 kHz) y agudos (4–20 kHz), nivel RMS, pico de muestras y frecuencia
   dominante. Esta última no equivale a detección de notas para el karaoke.
@@ -122,6 +125,11 @@ sin dependencias de NumPy. Se combinan las potencias de ambos canales para no
 cancelar señales en contrafase. Las barras muestran magnitud normalizada entre
 −72 y 0 dB; a bajas frecuencias varias barras comparten bins de la FFT. El análisis
 es posterior al EQ y volumen de mpv, anterior al volumen del dispositivo físico.
+Los porcentajes de graves, medios y agudos son la proporción de potencia de la FFT
+en cada rango respecto a la suma de esos tres rangos; no identifican instrumentos
+ni expresan el volumen absoluto. La interfaz muestra «—» si no hay una lectura
+reciente (pausa, espera de búfer o captura no disponible), en lugar de reutilizar
+el último valor.
 El monitor y el loopback añaden algo de latencia: no es una medición de laboratorio
 ni una calibración de sincronización para el futuro karaoke.
 
