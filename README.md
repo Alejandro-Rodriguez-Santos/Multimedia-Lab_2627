@@ -1,4 +1,160 @@
-# Multimedia-Lab_2627
-Repo para el proyecto multimedia 
+# Karaoke LAN — Multimedia Lab 2026/27
 
-UCLM ESI Ciudad Real
+Primera fase del proyecto de la UCLM ESI Ciudad Real: streaming de audio entre
+dos PC de la misma red. Quickshell solo presenta la interfaz; un motor Python
+controla mpv por IPC. El servidor entrega archivos por HTTP con soporte de rangos.
+
+## Requisitos
+
+- **Servidor:** Python 3.10 o superior. No necesita CasaOS ni Docker.
+- **Cliente Linux:** Python 3.10 o superior, mpv y Quickshell con Qt Quick Controls.
+  FFmpeg y ffprobe para la ficha estática, las carátulas y la forma de onda.
+  Para el espectro: servidor PulseAudio o PipeWire-Pulse y los comandos `pactl`
+  y `parec` (en Arch, paquete `libpulse`; en Debian/Ubuntu, `pulseaudio-utils`).
+- Ambos equipos deben poder comunicarse por la LAN.
+
+No hay dependencias de pip. Ejecuta los comandos desde la raíz del repositorio.
+
+## 1. PC servidor
+
+Copia las bases instrumentales a `media/` (también se admiten subcarpetas).
+Formatos de catálogo: MP3, M4A, Opus, Ogg, WAV, FLAC, MP4, WebM y MKV;
+su reproducción depende de los códecs disponibles en mpv. De los vídeos se
+reproduce solo el sonido (deben incluir una pista de audio). No se incluyen canciones con derechos.
+
+```bash
+python3 server.py
+```
+
+También puedes servir otra carpeta o puerto:
+
+```bash
+python3 server.py --media /ruta/a/canciones --port 8080
+```
+
+Consulta la IP LAN del servidor con `hostname -I`. Permite TCP 8080 en su
+cortafuegos si es necesario. No abras puertos en el router. La red de invitados
+puede impedir la comunicación entre PCs.
+
+El servidor escucha en todas las interfaces y no tiene autenticación: úsalo en
+una LAN de confianza y sirve exclusivamente una carpeta destinada a canciones.
+`http://IP-DEL-SERVIDOR:8080/catalog.json` devuelve el catálogo automáticamente.
+
+### Preparar audio comprimido (opcional)
+
+Con FFmpeg instalado, convierte una base antes de servirla:
+
+```bash
+ffmpeg -i instrumental.wav -vn -c:a libmp3lame -b:a 192k media/instrumental.mp3
+```
+
+No hay transcodificación en directo. A 192 kbit/s el audio consume aproximadamente
+24 kB/s. No uses gzip sobre los archivos de audio ya comprimidos.
+
+## 2. PC cliente
+
+```bash
+quickshell -p client
+```
+
+Introduce `http://IP-DEL-SERVIDOR:8080`, pulsa **Conectar** y selecciona una
+canción. Puedes pausar, cambiar el volumen y buscar en la pista.
+Para probar todo en un único equipo, usa `http://127.0.0.1:8080`.
+
+Quickshell inicia `client/engine.py`; este inicia una instancia de mpv sin interfaz
+ni configuración de usuario. El motor recibe órdenes JSON por stdin y emite eventos
+JSON por stdout. Los diagnósticos van a stderr. Al cerrar el cliente, el cierre
+de stdin hace que el motor termine su reproductor.
+
+## Reproducción y búfer
+
+mpv solicita el audio por HTTP y mantiene una caché anticipada de hasta 20 segundos
+(límite de 16 MiB). Esto no obliga a esperar 20 segundos antes de empezar.
+El servidor admite rangos de bytes individuales para buscar sin descargar toda
+la pista. La interfaz muestra el búfer disponible y usa la posición real de mpv.
+
+Si se agota la caché, mpv puede esperar a la red; un fallo definitivo se muestra
+como error. No se implementa reintento automático: recupera la conexión y vuelve
+a seleccionar la canción. Usa preferentemente Ethernet para el servidor.
+
+## Espectro, análisis y ecualización
+
+La interfaz tiene biblioteca lateral, carátula y una barra de reproducción fija.
+Las portadas se extraen de las imágenes incrustadas en el archivo. Para vídeos sin
+carátula se utiliza un fotograma; si no hay imagen, aparece un diseño de disco.
+Título, artista y álbum se leen de las etiquetas, cuando existen. No se consultan
+servicios externos para buscar imágenes ni se inventan metadatos.
+
+En **Análisis del audio** hay dos secciones:
+
+- **Ficha de la canción (estática):** formato, duración, frecuencia de muestreo,
+  canales, bitrate de audio si el contenedor lo informa, tamaño del archivo,
+  forma de onda completa, RMS global, pico de muestras y factor de cresta.
+  No cambia al pausar, buscar, mover el volumen o ecualizar.
+- **En directo:** espectro y medidas de lo que está sonando ahora.
+
+La inspección estática se ejecuta en segundo plano con FFmpeg al elegir una canción.
+Lee el audio completo desde el servidor (tráfico adicional al de reproducción),
+informa del progreso y cancela la lectura anterior al cambiar de pista. No bloquea
+los controles. Las imágenes temporales se eliminan al cerrar el motor.
+La envolvente de picos se resume en hasta 240 puntos y se puede pulsar para buscar.
+RMS/pico/cresta se calculan sobre la decodificación estéreo a 48 kHz en coma flotante,
+antes del EQ y del volumen; no son LUFS ni true peak. Un bitrate desconocido se
+muestra como no disponible, no se sustituye por el bitrate total del vídeo.
+
+- **Reproductor:** espectro animado con 64 bandas logarítmicas de 20 Hz a 20 kHz.
+- **Análisis del audio:** energía relativa de graves (20–250 Hz), medios
+  (250 Hz–4 kHz) y agudos (4–20 kHz), nivel RMS, pico de muestras y frecuencia
+  dominante. Esta última no equivale a detección de notas para el karaoke.
+- **Ecualizador:** seis filtros de campana de una octava, ±12 dB, presets
+  Plano/Graves/Voz/Brillante. Se aplica en mpv con FFmpeg/lavfi. Un preamplificador
+  reduce el nivel por la suma de realces positivos para dejar margen; por eso
+  algunos presets suenan más bajos. No es normalización de sonoridad.
+
+El motor crea una salida virtual **temporal y exclusiva de esta instancia**,
+envía allí mpv y la conecta a la salida predeterminada que había al arrancar.
+Captura su monitor, no el micrófono ni la mezcla de otras aplicaciones.
+No cambia la salida predeterminada del sistema. Al cambiar de auriculares/salida,
+reinicia el cliente. Los módulos se descargan al cerrar normalmente o por SIGTERM.
+
+La FFT estéreo usa ventana Hann de 4096 muestras a 48 kHz (~12 actualizaciones/s)
+sin dependencias de NumPy. Se combinan las potencias de ambos canales para no
+cancelar señales en contrafase. Las barras muestran magnitud normalizada entre
+−72 y 0 dB; a bajas frecuencias varias barras comparten bins de la FFT. El análisis
+es posterior al EQ y volumen de mpv, anterior al volumen del dispositivo físico.
+El monitor y el loopback añaden algo de latencia: no es una medición de laboratorio
+ni una calibración de sincronización para el futuro karaoke.
+
+Si no está disponible la captura, aparece un aviso y se conserva la reproducción
+normal y el ecualizador. No se generan animaciones falsas. Los ajustes del EQ
+se mantienen entre canciones durante la sesión, pero no se guardan al salir.
+
+## Comprobación
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Las pruebas verifican catálogo, rangos HTTP y reproducción real con mpv en salida
+silenciosa. La prueba de reproducción se omite si mpv no está instalado.
+También comprueban el análisis con tonos conocidos, silencio y estéreo en contrafase.
+Para verificar la captura real con PipeWire/PulseAudio y mpv, sin emitir sonido
+por los altavoces:
+
+```bash
+KARAOKE_TEST_PULSE=1 python3 -m unittest discover -s tests -v
+```
+
+En dos equipos, comprueba también arranque, pausa, saltos y reproducción continua.
+Prueba una interrupción de red más larga que el búfer y observa el estado y los
+errores. La calidad de una LAN real no puede verificarse con pruebas de localhost.
+
+## Alcance actual
+
+Implementado: servidor LAN, catálogo automático, streaming, búfer, controles,
+espectro real, análisis de bandas y EQ de seis bandas en una ventana independiente
+Quickshell. No modifica archivos de configuración del escritorio.
+
+Pendiente: captura del micrófono, detector de afinación, melodías de referencia,
+letras sincronizadas, calibración de latencia y puntuación. Esas funciones se
+añadirán al motor local; la voz no necesita viajar al servidor.
