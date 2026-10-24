@@ -57,10 +57,15 @@ No hay transcodificación en directo. A 192 kbit/s el audio consume aproximadame
 quickshell -p client
 ```
 
-Introduce `http://IP-DEL-SERVIDOR:8080`, pulsa **Conectar servidor** y selecciona
+Introduce `http://IP-DEL-SERVIDOR:8080`, pulsa **[ conectar ]** y selecciona
 una canción. La búsqueda de la parte superior filtra la biblioteca; también puedes
 ir a la canción anterior o siguiente del catálogo, pausar, cambiar el volumen y
 buscar en la pista.
+En la barra superior, **A−** y **A+** cambian el tamaño de toda la interfaz
+(letra, iconos y controles) entre el 80 % y el 130 %. Pulsa el porcentaje para
+volver al 100 %. El ajuste dura hasta que cierres el cliente; no se guarda.
+Las vistas de Inicio y Ecualizador se pueden desplazar cuando el zoom deja
+menos espacio vertical.
 Para probar todo en un único equipo, usa `http://127.0.0.1:8080`.
 
 Quickshell inicia `client/engine.py`; este inicia una instancia de mpv sin interfaz
@@ -81,7 +86,10 @@ a seleccionar la canción. Usa preferentemente Ethernet para el servidor.
 
 ## Espectro, análisis y ecualización
 
-La interfaz, inspirada en un reproductor musical de escritorio, tiene biblioteca lateral oscura, acentos verdes, carátula y una barra de reproducción fija.
+La interfaz de Quickshell adopta un aspecto TUI inspirado en Omarchy/Tokyo Night:
+paneles rectos, tipografía monoespaciada, acentos azules, biblioteca lateral,
+carátula y barra de reproducción fija. Los colores se definen en los QML del
+proyecto; no se modifica el tema del escritorio ni se requiere tener Omarchy.
 Las portadas se extraen de las imágenes incrustadas en el archivo. Para vídeos sin
 carátula se utiliza un fotograma; si no hay imagen, aparece un diseño de disco.
 Título, artista y álbum se leen de las etiquetas, cuando existen. No se consultan

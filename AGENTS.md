@@ -10,7 +10,8 @@ Cliente Linux de streaming de audio en LAN: `server.py` sirve el catálogo y los
 - Mantén disponibles conexión al servidor, catálogo, filtro de búsqueda, selección y navegación anterior/siguiente por índice original del catálogo, pausa, búsqueda dentro de la pista, volumen, estados/errores, portada y metadatos, espectro, forma de onda, ficha y ecualizador de seis bandas con sus presets. Si cambias mensajes o acciones, actualiza ambos extremos.
 - El servidor está pensado para una LAN de confianza; no publiques la biblioteca ni añadas servicios externos de imágenes o metadatos sin pedirlo.
 - Las pistas de `media/` son datos locales de prueba: no las borres, modifiques ni incorpores a commits por accidente.
-- El aspecto de la interfaz se define en `client/shell.qml` y los componentes `client/*.qml`. Usa componentes y colores coherentes, con contraste suficiente y sin reemplazar datos reales por valores simulados.
+- El aspecto TUI inspirado en Omarchy/Tokyo Night se define en `client/shell.qml` y los componentes `client/*.qml`; no modifica `~/.config/omarchy/`. Usa tipografía monoespaciada, bordes discretos y colores coherentes, con contraste suficiente y sin reemplazar datos reales por valores simulados.
+- `uiScale` en `client/shell.qml` escala un contenedor lógico de tamaño inverso al zoom para no redimensionar la ventana. Mantén accesibles biblioteca, reproductor y ecualizador entre el 80 % y el 130 %; no escales los datos de análisis.
 
 ## Comprobación
 
