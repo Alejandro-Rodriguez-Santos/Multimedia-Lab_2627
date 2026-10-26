@@ -15,4 +15,10 @@ Cliente Linux de streaming de audio en LAN: `server.py` sirve el catálogo y los
 
 ## Comprobación
 
+`client/youtube.py` adapta búsqueda de ytsurf (GPL-3.0, procedencia en
+`third_party/ytsurf/`). El motor ejecuta búsqueda/preparación en procesos
+cancelables; nunca bloquees stdin durante yt-dlp ni publiques resultados de
+trabajos cancelados. Conserva la atribución y licencia. El audio preparado vive
+en el directorio temporal del motor y pasa por el mismo mpv/inspector que LAN.
+
 Desde la raíz, ejecuta `python3 -m unittest discover -s tests -v`. Para probar visualmente, inicia `python3 server.py` y luego `quickshell -p client`; conecta a `http://127.0.0.1:8080`. La prueba opcional de captura real requiere `KARAOKE_TEST_PULSE=1` y dispositivos PulseAudio/PipeWire disponibles. El arranque de Quickshell necesita un entorno gráfico o un backend Qt compatible.

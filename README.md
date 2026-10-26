@@ -75,6 +75,28 @@ de stdin hace que el motor termine su reproductor.
 
 ## Reproducción y búfer
 
+### Música de YouTube
+
+Selecciona **YouTube**, escribe en el buscador superior y pulsa **Intro** o
+**Buscar**. Los resultados incluyen título, canal y duración. Selecciona una
+pista para preparar su audio; **Cancelar** interrumpe la búsqueda o preparación.
+Seleccionar **LAN** vuelve al catálogo local y cancela la operación pendiente.
+El cliente requiere `yt-dlp` en PATH (además de FFmpeg y mpv). No requiere
+instalar ni ejecutar ytsurf.
+
+La extracción de resultados adapta código de `Stan-breaks/ytsurf`; consulta
+`third_party/ytsurf/NOTICE.md` y su licencia GPL-3.0. Si esa extracción falla,
+se intenta la búsqueda mediante yt-dlp. YouTube puede bloquear peticiones o
+cambiar su API: los fallos se muestran junto al buscador.
+
+El audio se descarga antes de reproducirse, dentro de la carpeta temporal del
+motor, y se borra al cerrar normalmente. Se admiten vídeos de menos de 30 minutos
+y hasta 200 MB, no emisiones en directo. La preparación puede tardar; los
+controles siguen disponibles. Se reproduce con el mismo mpv y monitor aislado:
+pausa, búsqueda, volumen, FFT, análisis completo y EQ siguen funcionando.
+Anterior/siguiente recorren el catálogo LAN; para YouTube selecciona otro
+resultado. No se descargan miniaturas externas; la carátula depende del archivo.
+
 mpv solicita el audio por HTTP y mantiene una caché anticipada de hasta 20 segundos
 (límite de 16 MiB). Esto no obliga a esperar 20 segundos antes de empezar.
 El servidor admite rangos de bytes individuales para buscar sin descargar toda

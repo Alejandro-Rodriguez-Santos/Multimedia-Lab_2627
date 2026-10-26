@@ -29,6 +29,11 @@ class Engine:
         self.socket = socket.socket(socket.AF_UNIX)
         self.lock = threading.Lock()
         self.monitor = None
+        self.directory = directory
+        self.youtube_process = None
+        self.youtube_lock = threading.RLock()
+        self.youtube_generation = 0
+        self.youtube_results = []
         self.inspector = TrackInspector(directory, emit)
         ipc = str(Path(directory) / "mpv.sock")
         command = ["mpv", "--no-config", "--idle=yes", "--no-video", "--no-terminal",
@@ -90,7 +95,16 @@ class Engine:
 
     def handle(self, message):
         action = message.get("action")
-        if action == "connect":
+        if action == "youtube_search":
+            self.youtube_job("search", str(message.get("query", "")))
+        elif action == "youtube_play":
+            index = int(message["index"])
+            if not 0 <= index < len(self.youtube_results):
+                raise ValueError("Resultado de YouTube no válido")
+            self.youtube_job("prepare", self.youtube_results[index]["id"], self.youtube_results[index])
+        elif action == "youtube_cancel":
+            self.cancel_youtube()
+        elif action == "connect":
             base = message["server"].strip().rstrip("/") + "/"
             if urlsplit(base).scheme not in {"http", "https"} or not urlsplit(base).hostname:
                 raise ValueError("Introduce una URL HTTP válida")
@@ -111,6 +125,7 @@ class Engine:
             index = int(message["index"])
             if not 0 <= index < len(self.tracks):
                 raise ValueError("Canción no válida")
+            self.cancel_youtube()
             self.send(["loadfile", self.tracks[index]["url"], "replace"])
             self.send(["set_property", "pause", False])
             emit("track", title=self.tracks[index]["title"], url=self.tracks[index]["url"])
@@ -128,7 +143,54 @@ class Engine:
         else:
             raise ValueError("Acción desconocida")
 
+    def cancel_youtube(self):
+        with self.youtube_lock:
+            self.youtube_generation += 1
+            process = self.youtube_process
+            self.youtube_process = None
+            if process and process.poll() is None:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            emit("youtube_status", busy=False, message="")
+
+    def youtube_job(self, kind, value, track=None):
+        self.cancel_youtube()
+        with self.youtube_lock:
+            generation = self.youtube_generation
+            command = [sys.executable, str(Path(__file__).with_name("youtube.py")), kind, value, self.directory]
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       text=True, start_new_session=True)
+            self.youtube_process = process
+            emit("youtube_status", busy=True, message="Buscando en YouTube…" if kind == "search" else "Preparando audio con yt-dlp…")
+
+        def run():
+            output, errors = process.communicate()
+            with self.youtube_lock:
+                if generation != self.youtube_generation:
+                    return
+                self.youtube_process = None
+                try:
+                    if process.returncode:
+                        raise RuntimeError(errors[-1500:] or "Falló YouTube")
+                    data = json.loads(output)
+                    if kind == "search":
+                        self.youtube_results = data
+                        emit("youtube_results", tracks=data)
+                    else:
+                        url = Path(data).as_uri()
+                        self.send(["loadfile", data, "replace"])
+                        self.send(["set_property", "pause", False])
+                        emit("track", title=track["title"], url=url)
+                        self.inspector.start(url)
+                    emit("youtube_status", busy=False, message="" if kind == "prepare" else f"{len(data)} resultados")
+                except Exception as error:
+                    emit("youtube_status", busy=False, message=str(error))
+        threading.Thread(target=run, daemon=True).start()
+
     def close(self):
+        self.cancel_youtube()
         self.inspector.close()
         self.player.terminate()
         try:

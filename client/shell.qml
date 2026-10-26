@@ -40,12 +40,30 @@ ShellRoot {
     property real uiScale: 1.0
     property bool analysisExpanded: false
     property string searchQuery: ""
+    property bool youtubeMode: false
+    property var youtubeTracks: []
+    property bool youtubeBusy: false
+    property string youtubeStatus: "Busca música y pulsa Intro."
     property int currentIndex: tracks.findIndex(track => track.url === currentUrl)
-    property var visibleTracks: tracks.map((track, index) => ({title: track.title, url: track.url, trackIndex: index}))
+    property var visibleTracks: youtubeMode ? youtubeTracks.map((track, index) => ({title: track.title, url: track.url, author: track.author, durationText: track.durationText, trackIndex: index})) : tracks.map((track, index) => ({title: track.title, url: track.url, trackIndex: index}))
                                      .filter(track => track.title.toLowerCase().includes(searchQuery.trim().toLowerCase()))
     property string status: !ready ? "INICIANDO" : buffering ? "CARGANDO BÚFER" : idle ? "PREPARADO" : paused ? "EN PAUSA" : "REPRODUCIENDO"
 
     function send(message) { if (ready) engine.write(JSON.stringify(message) + "\n"); }
+    function showLan() {
+        youtubeMode = false;
+        page = 0;
+        searchInput.text = "";
+        send({action: "youtube_cancel"});
+    }
+    function connectServer() {
+        if (!ready) return;
+        showLan();
+        errorText = "";
+        send({action: "connect", server: server.text});
+    }
+    function playResult(index) { send({action: youtubeMode ? "youtube_play" : "play", index: index}); }
+    function searchYoutube() { if (searchQuery.trim()) send({action: "youtube_search", query: searchQuery}); }
     function adjustScale(step) { uiScale = Math.max(0.8, Math.min(1.3, Math.round((uiScale + step) * 10) / 10)); }
     function playAdjacent(step) {
         const index = currentIndex + step;
@@ -60,6 +78,8 @@ ShellRoot {
         try {
             const event = JSON.parse(line);
             if (event.event === "ready") ready = true;
+            else if (event.event === "youtube_results") youtubeTracks = event.tracks;
+            else if (event.event === "youtube_status") { youtubeBusy = event.busy; youtubeStatus = event.message; }
             else if (event.event === "catalog") {
                 tracks = event.tracks;
                 errorText = tracks.length ? "" : "Añade canciones a la carpeta media del servidor.";
@@ -155,10 +175,11 @@ ShellRoot {
                     id: searchInput
                     Layout.preferredWidth: 220
                     Layout.minimumWidth: 110
-                    placeholderText: "/ buscar en biblioteca"
+                    placeholderText: root.youtubeMode ? "/ buscar en YouTube + Intro" : "/ buscar en biblioteca"
                     color: "#c0caf5"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12
                     selectByMouse: true
                     onTextChanged: root.searchQuery = text
+                    onAccepted: { if (root.youtubeMode) root.searchYoutube(); }
                     background: Rectangle { radius: 2; color: "#13141c"; border.color: searchInput.activeFocus ? "#7aa2f7" : "#414868" }
                 }
                 Item { Layout.fillWidth: true }
@@ -210,9 +231,9 @@ ShellRoot {
                             color: "#c0caf5"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12
                             selectByMouse: true
                             background: Rectangle { radius: 2; color: "#1a1b26"; border.color: server.activeFocus ? "#7aa2f7" : "#414868" }
-                            onAccepted: root.send({action: "connect", server: text})
+                            onAccepted: root.connectServer()
                         }
-                        StudioButton { text: "[ conectar ]"; accent: true; enabled: root.ready; Layout.fillWidth: true; onClicked: root.send({action: "connect", server: server.text}) }
+                        StudioButton { text: "[ conectar ]"; accent: true; enabled: root.ready; Layout.fillWidth: true; onClicked: root.connectServer() }
                         Rectangle { height: 1; color: "#414868"; Layout.fillWidth: true; Layout.topMargin: 6 }
                         Label { text: root.searchQuery ? "RESULTADOS  " + root.visibleTracks.length : "PISTAS"; color: "#7aa2f7"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; font.bold: true }
                         ListView {
@@ -237,12 +258,12 @@ ShellRoot {
                                         Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                                     }
                                 }
-                                MouseArea { id: trackMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.send({action: "play", index: trackRow.modelData.trackIndex}) }
+                                MouseArea { id: trackMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.playResult(trackRow.modelData.trackIndex) }
                             }
                             Label {
                                 visible: !root.visibleTracks.length
                                 width: parent.width; anchors.centerIn: parent; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
-                                text: root.tracks.length ? "[ sin coincidencias ]" : "[ sin conexión ]\nConecta tu servidor para comenzar."; color: "#a9b1d6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11
+                                text: root.youtubeMode ? "[ YouTube ]\nEscribe arriba y pulsa Intro." : root.tracks.length ? "[ sin coincidencias ]" : "[ sin conexión ]\nConecta tu servidor para comenzar."; color: "#a9b1d6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11
                             }
                         }
                         Label { text: "HTTP // BUFFER " + root.cacheSeconds.toFixed(1) + "s"; color: "#565f89"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
@@ -257,6 +278,13 @@ ShellRoot {
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 20; spacing: 12
                             Label { text: "~/karaoke-lan  >  " + ["inicio", "análisis", "ecualizador"][root.page]; color: "#7aa2f7"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                StudioButton { text: "LAN"; accent: !root.youtubeMode; onClicked: root.showLan() }
+                                StudioButton { text: "YouTube"; accent: root.youtubeMode; onClicked: { root.youtubeMode = true; root.page = 0; searchInput.forceActiveFocus(); } }
+                                StudioButton { visible: root.youtubeMode; text: root.youtubeBusy ? "Cancelar" : "Buscar"; enabled: root.ready; onClicked: root.youtubeBusy ? root.send({action: "youtube_cancel"}) : root.searchYoutube() }
+                                Label { visible: root.youtubeMode; text: root.youtubeStatus; color: "#a9b1d6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight }
+                            }
                     Rectangle {
                         Layout.fillWidth: true; implicitHeight: 186
                         radius: 2; color: "#13141c"; border.color: "#414868"
@@ -329,16 +357,16 @@ ShellRoot {
                                         ColumnLayout {
                                             Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 2
                                             Label { text: songRow.modelData.title; color: root.currentUrl === songRow.modelData.url ? "#7aa2f7" : "#c0caf5"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight }
-                                            Label { text: root.currentUrl === songRow.modelData.url ? (root.info.artist || "Reproduciendo") : "biblioteca LAN"; color: "#a9b1d6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight }
+                                            Label { text: root.youtubeMode ? songRow.modelData.author : root.currentUrl === songRow.modelData.url ? (root.info.artist || "Reproduciendo") : "biblioteca LAN"; color: "#a9b1d6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight }
                                         }
-                                        Label { text: root.currentUrl === songRow.modelData.url && root.duration ? root.clock(root.duration) : ""; color: "#a9b1d6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
+                                        Label { text: root.youtubeMode ? songRow.modelData.durationText : root.currentUrl === songRow.modelData.url && root.duration ? root.clock(root.duration) : ""; color: "#a9b1d6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11 }
                                     }
-                                    MouseArea { id: songMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.send({action: "play", index: songRow.modelData.trackIndex}) }
+                                    MouseArea { id: songMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.playResult(songRow.modelData.trackIndex) }
                                 }
                                 Label {
                                     visible: !root.visibleTracks.length
                                     anchors.centerIn: parent
-                                    text: root.tracks.length ? "[ sin coincidencias ]" : "[ conecta tu servidor para ver las pistas ]"
+                                    text: root.youtubeMode ? "[ busca música en YouTube con Intro ]" : root.tracks.length ? "[ sin coincidencias ]" : "[ conecta tu servidor para ver las pistas ]"
                                     color: "#a9b1d6"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11
                                 }
                             }
