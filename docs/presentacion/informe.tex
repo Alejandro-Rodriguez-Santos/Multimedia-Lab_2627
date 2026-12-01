@@ -1,0 +1,290 @@
+% Compilar desde este directorio: pdflatex -interaction=nonstopmode informe.tex (dos pasadas).
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=25mm,headheight=15pt]{geometry}
+\usepackage{xcolor,graphicx,tabularx,booktabs,array}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\definecolor{night}{HTML}{1A1B26}
+\definecolor{blue}{HTML}{385BBD}
+\definecolor{muted}{HTML}{536077}
+\definecolor{light}{HTML}{EDF2FC}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,pdftitle={Karaoke LAN - Informe tecnico},pdfauthor={Multimedia Lab 2026/27}}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.2}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}KARAOKE LAN / MULTIMEDIA LAB}
+\fancyhead[R]{\small\color{muted}INFORME TÉCNICO}
+\fancyfoot[C]{\small\color{muted}\thepage}
+\newcommand{\term}[1]{\textbf{\color{night}#1}}
+\newcommand{\ruta}[1]{\texttt{\detokenize{#1}}}
+\begin{document}
+
+\begin{titlepage}
+\color{night}
+\vspace*{26mm}
+{\color{blue}\rule{\linewidth}{2pt}}\\[12mm]
+{\sffamily\bfseries\fontsize{37}{43}\selectfont KARAOKE LAN}\\[6mm]
+{\sffamily\fontsize{19}{25}\selectfont Arquitectura, streaming y análisis de audio}\\[13mm]
+{\Large Informe técnico para estudiar y presentar el proyecto}\\[15mm]
+\begin{minipage}{0.82\linewidth}
+Una aplicación Linux que reproduce música desde una biblioteca en red local y ofrece
+inspección de pistas, visualización espectral y ecualización. Este documento explica
+\emph{qué hace}, \emph{cómo circulan los datos} y \emph{qué límites tiene}.
+\end{minipage}
+\vfill
+{\color{blue}\rule{\linewidth}{1pt}}\\[5mm]
+Multimedia Lab 2026/27 \hfill Presentación de asignatura Multimedia\\
+Estado descrito: código del repositorio, octubre de 2026.
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Visión general y alcance}
+\term{Karaoke LAN} es, en su fase actual, un cliente Linux de reproducción y análisis
+de audio. Un PC publica su biblioteca dentro de una LAN y otro la consulta y reproduce.
+El usuario puede buscar, seleccionar, pausar, saltar dentro de una pista, ajustar el
+volumen y navegar por el catálogo; dispone también de carátula, ficha técnica, forma
+de onda, espectro en directo y ecualizador de seis bandas. Existe una fuente alternativa
+de audio: buscar vídeos de YouTube y preparar su audio para reproducirlo localmente.
+
+\textbf{No es todavía un karaoke con evaluación de voz.} No hay captura de micrófono,
+letras sincronizadas, melodía de referencia, detector de afinación ni puntuación. La
+frecuencia dominante mostrada en la interfaz tampoco identifica la nota cantada.
+Separar el producto actual de la visión futura es importante en la defensa del proyecto.
+
+\section{Mapa de componentes}
+La solución separa \term{transporte}, \term{reproducción} y \term{presentación}.
+El servidor nunca decodifica ni transforma audio: entrega archivos. El cliente
+delegará la decodificación y la caché en mpv, mientras la interfaz solo presenta
+estados y envía acciones.
+
+\begin{figure}[ht]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[>=Latex, node distance=13mm and 17mm,
+ box/.style={draw=blue,very thick,rounded corners=2pt,fill=light,align=center,
+ minimum width=36mm,minimum height=15mm,font=\small},
+ flow/.style={->,thick,blue}]
+ \node[box] (files) {\ruta{media/}\\PC servidor};
+ \node[box,right=of files] (http) {\ruta{server.py}\\catálogo + rangos HTTP};
+ \node[box,right=of http] (engine) {\ruta{engine.py}\\órdenes y eventos};
+ \node[box,above=of engine] (qml) {Quickshell/QML\\ventana y controles};
+ \node[box,right=of engine] (mpv) {mpv\\decodificación y EQ};
+ \node[box,below=of engine] (inspect) {\ruta{track_info.py}\\ffprobe + FFmpeg};
+ \node[box,below=of mpv] (monitor) {\ruta{audio_analysis.py}\\monitor + FFT};
+ \draw[flow] (files)--(http);
+ \draw[flow] (http)--node[above,font=\scriptsize]{LAN: HTTP} (engine);
+ \draw[flow,<->] (qml)--node[right,font=\scriptsize]{JSON por stdio} (engine);
+ \draw[flow,<->] (engine)--node[above,font=\scriptsize]{IPC Unix} (mpv);
+ \draw[flow] (http) to[bend right=22] node[below,font=\scriptsize]{segunda lectura HTTP} (inspect);
+ \draw[flow] (inspect)--(engine);
+ \draw[flow] (mpv)--node[right,font=\scriptsize]{audio} (monitor);
+ \draw[flow] (monitor)--(engine);
+\end{tikzpicture}}
+\caption{Flujos principales. La inspección estática y la captura del audio reproducido son independientes.}
+\end{figure}
+
+\begin{tabularx}{\linewidth}{@{}p{32mm}X X@{}}
+\toprule
+Componente & Responsabilidad & Tecnología \\
+\midrule
+\ruta{server.py} & Enumerar ficheros y servir bytes sin recodificar. & Python, \ruta{http.server}, HTTP. \\
+\ruta{shell.qml} & Biblioteca, controles y vistas de análisis. & Quickshell, Qt Quick/QML, componentes locales. \\
+\ruta{engine.py} & Coordinar mpv, catálogo, trabajos y eventos. & Python, procesos, hilos, JSON Lines, socket Unix. \\
+\ruta{track_info.py} & Metadatos, carátula y análisis completo. & ffprobe y FFmpeg. \\
+\ruta{audio_analysis.py} & Captura aislada, FFT y filtros de EQ. & PulseAudio/PipeWire-Pulse, \ruta{pactl}, \ruta{parec}, Python, lavfi. \\
+\ruta{youtube.py} & Búsqueda y preparación temporal. & Adaptación de ytsurf y yt-dlp. \\
+\bottomrule
+\end{tabularx}
+
+\section{Del catálogo a los altavoces}
+\subsection{Publicación y solicitud de datos}
+El servidor usa \ruta{ThreadingHTTPServer} y publica \ruta{/catalog.json}: recorre
+\ruta{media/} (también subcarpetas), filtra extensiones admitidas y devuelve títulos
+y URL relativas codificadas. Soporta MP3, M4A, Opus, Ogg, WAV, FLAC, MP4, WebM y
+MKV; que un archivo se pueda reproducir depende de los códecs de mpv. El vídeo
+solo se utiliza como fuente de audio. No existe transcodificación en directo.
+
+La búsqueda de la interfaz filtra títulos \emph{localmente} y preserva el índice
+original del catálogo, de modo que anterior/siguiente recorre la colección completa.
+Al pulsar Conectar, el motor obtiene el JSON mediante HTTP; al seleccionar una
+pista, envía a mpv su URL de audio, no el contenido completo del archivo.
+
+Para saltos, el servidor atiende rangos individuales \ruta{Range: bytes=inicio-fin}:
+responde con \term{206 Partial Content}, \ruta{Content-Range} y
+\ruta{Accept-Ranges: bytes}; un rango inválido produce \term{416}. También
+admite \ruta{HEAD}. mpv gestiona el búfer anticipado (hasta 20 segundos con límite
+de 16 MiB) y expone la duración restante de caché. Son \emph{hasta} 20 segundos
+de datos, no 20 segundos obligatorios de espera antes de reproducir. Si la red
+se corta más tiempo que el búfer, puede detenerse; no hay reintento automático.
+
+\subsection{Protocolos y ciclo de vida}
+\begin{enumerate}
+\item Quickshell arranca \ruta{engine.py} como proceso hijo. La GUI envía una línea
+JSON por stdin, por ejemplo \ruta{"action":"pause"}; el motor emite una línea
+JSON por stdout por evento. Los diagnósticos se reservan para stderr.
+\item El motor inicia mpv sin interfaz ni configuración del usuario y le envía
+órdenes JSON a su socket IPC Unix: cargar archivo, pausar, buscar, volumen o
+cadena de filtros de audio. Observa propiedades como posición, pausa y búfer.
+\item Las notificaciones de mpv y los trabajos de análisis se convierten en eventos
+para QML (\ruta{property}, \ruta{track}, \ruta{metadata}, \ruta{spectrum},
+\ruta{error}, etc.). QML descarta los datos de inspección cuyo URL ya no es el actual.
+\item Al cerrar la GUI, el cierre de stdin termina el motor, mpv, los procesos
+auxiliares y los recursos temporales. La ficha de audio y las búsquedas anteriores
+son cancelables para evitar publicar resultados desfasados.
+\end{enumerate}
+
+\subsection{YouTube como fuente secundaria}
+En modo YouTube la búsqueda extrae resultados de la página de YouTube mediante
+una adaptación en Python de la lógica de ytsurf; si falla, usa yt-dlp. Al escoger
+un resultado, yt-dlp \term{descarga primero} el audio en el directorio temporal
+del motor y mpv reproduce el archivo local. No es streaming directo de YouTube.
+Se excluyen directos y vídeos de 30 minutos o más y se limita la descarga a 200 MB.
+La preparación ocurre en un proceso cancelable: el hilo principal continúa leyendo
+stdin y el motor invalida resultados de trabajos anteriores. El archivo preparado
+entra por la misma cadena de reproducción e inspección que las pistas LAN. El
+avance a la pista anterior o siguiente solo está definido para el catálogo LAN.
+El funcionamiento depende de la disponibilidad y cambios de YouTube.
+
+\section{Qué se mide y dónde se mide}
+\subsection{Ficha estática de una pista}
+Un trabajo en segundo plano lanza \term{ffprobe} para leer códec, duración,
+frecuencia de muestreo, canales, bitrate de audio (si existe) y etiquetas. FFmpeg
+extrae una carátula incrustada o, en vídeos, un fotograma; si no existe, la GUI
+muestra una ilustración genérica. No se consultan servicios de carátulas.
+
+Otra ejecución de FFmpeg decodifica la \term{pista completa} a estéreo de
+48 kHz, coma flotante, antes de aplicar EQ y volumen. A partir de las muestras
+$x_1,\ldots,x_N$ se calculan:
+\begin{align*}
+ x_{\mathrm{RMS}} &= \sqrt{\frac{1}{N}\sum_{n=1}^{N}x_n^2},
+ & x_{\mathrm{pico}} &= \max_n |x_n|,\\
+ L_{\mathrm{RMS}} &= 20\log_{10}(x_{\mathrm{RMS}})\;\mathrm{dBFS},
+ & C &= 20\log_{10}\!\left(\frac{x_{\mathrm{pico}}}{x_{\mathrm{RMS}}}\right)\;\mathrm{dB}.
+\end{align*}
+El factor de cresta $C$ compara pico de muestra y nivel medio; no equivale a
+sonoridad LUFS ni a true peak. La envolvente de máximos se resume en como máximo
+240 puntos para dibujar la forma de onda y permitir un salto al pulsarla. La
+lectura completa genera tráfico de red adicional al de mpv y puede tardar.
+
+\subsection{Espectro y mediciones en directo}
+El motor crea un sumidero virtual temporal exclusivo de mpv y lo conecta a la
+salida de audio que era predeterminada al arrancar. \ruta{parec} captura su monitor,
+no el micrófono ni el sonido de otras aplicaciones. Se toman bloques estéreo
+\term{PCM s16le a 48 kHz} de 4096 muestras por canal, se aplica una ventana Hann
+y se calcula una FFT por canal en Python; se \term{promedian potencias}, no señales,
+para no cancelar canales en contrafase:
+\[
+ P[k]=\frac{|X_L[k]|^2+|X_R[k]|^2}{2},\qquad
+ \Delta f=\frac{48\,000}{4096}\simeq 11{,}72\;\mathrm{Hz},\qquad
+ \Delta t=\frac{4096}{48\,000}\simeq 85{,}3\;\mathrm{ms}.
+\]
+Ese tamaño de bloque permite teóricamente unas 11,7 ventanas por segundo.
+Las 64 barras se distribuyen logarítmicamente entre 20 Hz y 20 kHz y se
+normalizan sobre un intervalo visual de $-72$ a $0$ dB. El tamaño finito de
+la FFT implica que varias barras graves pueden compartir los mismos bins.
+
+Se calculan el RMS y el pico del bloque, la frecuencia del bin más energético
+y la potencia relativa de tres rangos (20--250 Hz, 250 Hz--4 kHz y 4--20 kHz).
+Si $E_b$ es la energía de una banda, la lectura porcentual es
+$100 E_b/(E_{\mathrm{graves}}+E_{\mathrm{medios}}+E_{\mathrm{agudos}})$:
+\emph{no} expresa nivel absoluto ni identifica instrumentos. Esta captura
+es posterior al EQ y al volumen de mpv, pero anterior al volumen del dispositivo
+físico. Cuando faltan muestras recientes, hay pausa o se vacía el búfer, la
+interfaz retira la lectura en lugar de simular actividad. Si falla la captura,
+siguen funcionando la reproducción y el EQ. Monitor y loopback añaden latencia;
+estas medidas no sirven como calibración temporal de un futuro karaoke.
+
+\subsection{Ecualización}
+Seis filtros de campana de una octava, centrados en 60, 170, 350, 1000, 3500 y
+10\,000 Hz, ajustan cada ganancia entre $-12$ y $+12$ dB. Los presets son Plano,
+Graves, Voz y Brillante. El motor valida la entrada y construye una cadena
+FFmpeg/lavfi que mpv aplica en reproducción. Para reservar margen, antes de
+los filtros reduce el nivel en la suma de ganancias positivas:
+\[
+ H=\sum_{i=1}^{6}\max(0,g_i), \qquad G_{\mathrm{previo}}=-H\;\mathrm{dB}.
+\]
+Es una precaución conservadora frente a saturación, \emph{no} normalización de
+sonoridad: los presets con realces pueden escucharse más bajos. Los ajustes
+se mantienen entre canciones mientras dure la sesión, pero no se guardan.
+
+\section{Interfaz y experiencia de uso}
+\ruta{client/shell.qml} define una ventana independiente Quickshell con
+biblioteca lateral, carátula y tres vistas: \term{Inicio}, \term{Análisis del audio}
+y \term{Ecualizador}. La barra de reproducción permanece accesible. En Inicio
+se puede desplegar un análisis en directo; la vista de Análisis separa la ficha
+fija de las medidas capturadas. QML utiliza componentes propios para portada,
+botones, deslizadores, espectro y forma de onda.
+
+La estética TUI, de base oscura y acentos azules inspirados en Tokyo Night,
+es local a los QML: no modifica el escritorio. La escala de interfaz va del
+80\,\% al 130\,\% sin alterar los datos medidos ni el tamaño físico de la
+ventana; las vistas desplazables facilitan el acceso al aumentar el zoom.
+Los estados de reproducción, pausa, carga de búfer y error provienen de mpv
+y del motor, no de valores simulados.
+
+\section{Requisitos, pruebas y límites}
+\begin{tabularx}{\linewidth}{@{}p{33mm}X@{}}
+\toprule
+Equipo & Requisitos principales \\
+\midrule
+Servidor & Python 3.10 o superior y carpeta \ruta{media/}; sin paquetes pip. Por defecto escucha en el puerto TCP 8080 de todas las interfaces. \\
+Cliente Linux & Python 3.10 o superior, Quickshell con Qt Quick Controls, mpv; ffprobe y FFmpeg para la ficha; \ruta{pactl} y \ruta{parec} con PulseAudio o PipeWire-Pulse para análisis en directo; yt-dlp para YouTube. \\
+\bottomrule
+\end{tabularx}
+
+\term{Seguridad y despliegue.} El servidor no tiene autenticación, escucha por
+defecto en todas las interfaces y está diseñado \emph{solo para una LAN de
+confianza}; no debe publicarse en Internet. Limita el acceso a la carpeta
+elegida y comprueba rutas resueltas para impedir servir enlaces simbólicos que
+apunten fuera de ella. No abras puertos del router para esta aplicación.
+
+\term{Comprobación.} Desde la raíz del repositorio, ejecutar
+\ruta{python3 -m unittest discover -s tests -v}. Las pruebas cubren catálogo,
+rangos HTTP, rutas externas, reproducción con mpv cuando está disponible,
+análisis con señales conocidas, inspección de pistas y la lógica de YouTube.
+La captura real requiere el opt-in \ruta{KARAOKE_TEST_PULSE=1} y dispositivos
+compatibles. Una demostración LAN completa necesita dos equipos; localhost
+no prueba la calidad de red real ni los efectos de interrupciones prolongadas.
+
+\term{Limitaciones.} El análisis estático descarga y decodifica la pista entera;
+la búsqueda de YouTube requiere conectividad y herramientas externas; la
+captura virtual depende del servidor de audio disponible; el EQ puede bajar
+el volumen percibido. No existe reconexión automática ni persistencia de
+escala y EQ. Ninguno de los valores espectrales implementa detección de voz.
+
+\section{Guion de defensa y siguientes pasos}
+Para explicar el proyecto en clase: \textbf{(1)} partir del problema de reproducir
+música en LAN, \textbf{(2)} recorrer el diagrama de procesos, \textbf{(3)} mostrar
+por qué los rangos HTTP hacen posible buscar dentro de la pista, \textbf{(4)}
+comparar la ficha estática con el espectro en directo y \textbf{(5)} enseñar el
+EQ y reconocer las limitaciones. En una demo: iniciar \ruta{python3 server.py},
+lanzar \ruta{quickshell -p client}, conectar a
+\url{http://127.0.0.1:8080}, reproducir, buscar, abrir análisis y cambiar un
+preset. Se puede sustituir localhost por la IP LAN del servidor.
+
+Como continuación hacia un karaoke auténtico faltarían captura de micrófono,
+letras y melodía de referencia temporizadas, estimación de tono y calibración
+de latencia, más una métrica de puntuación validada. La voz podría procesarse
+localmente sin enviarse al servidor de canciones.
+
+\section*{Fuentes del proyecto}
+\addcontentsline{toc}{section}{Fuentes del proyecto}
+\ruta{README.md}, \ruta{server.py}, \ruta{client/shell.qml},
+\ruta{client/engine.py}, \ruta{client/track_info.py},
+\ruta{client/audio_analysis.py}, \ruta{client/youtube.py} y \ruta{tests/}.
+La adaptación de ytsurf se documenta en \ruta{third_party/ytsurf/NOTICE.md}
+y se distribuye con su licencia GPL-3.0; esta atribución debe conservarse
+si se distribuye el código derivado.
+\end{document}

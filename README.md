@@ -57,10 +57,15 @@ No hay transcodificación en directo. A 192 kbit/s el audio consume aproximadame
 quickshell -p client
 ```
 
-Introduce `http://IP-DEL-SERVIDOR:8080`, pulsa **Conectar servidor** y selecciona
+Introduce `http://IP-DEL-SERVIDOR:8080`, pulsa **[ conectar ]** y selecciona
 una canción. La búsqueda de la parte superior filtra la biblioteca; también puedes
 ir a la canción anterior o siguiente del catálogo, pausar, cambiar el volumen y
 buscar en la pista.
+En la barra superior, **A−** y **A+** cambian el tamaño de toda la interfaz
+(letra, iconos y controles) entre el 80 % y el 130 %. Pulsa el porcentaje para
+volver al 100 %. El ajuste dura hasta que cierres el cliente; no se guarda.
+Las vistas de Inicio y Ecualizador se pueden desplazar cuando el zoom deja
+menos espacio vertical.
 Para probar todo en un único equipo, usa `http://127.0.0.1:8080`.
 
 Quickshell inicia `client/engine.py`; este inicia una instancia de mpv sin interfaz
@@ -69,6 +74,28 @@ JSON por stdout. Los diagnósticos van a stderr. Al cerrar el cliente, el cierre
 de stdin hace que el motor termine su reproductor.
 
 ## Reproducción y búfer
+
+### Música de YouTube
+
+Selecciona **YouTube**, escribe en el buscador superior y pulsa **Intro** o
+**Buscar**. Los resultados incluyen título, canal y duración. Selecciona una
+pista para preparar su audio; **Cancelar** interrumpe la búsqueda o preparación.
+Seleccionar **LAN** vuelve al catálogo local y cancela la operación pendiente.
+El cliente requiere `yt-dlp` en PATH (además de FFmpeg y mpv). No requiere
+instalar ni ejecutar ytsurf.
+
+La extracción de resultados adapta código de `Stan-breaks/ytsurf`; consulta
+`third_party/ytsurf/NOTICE.md` y su licencia GPL-3.0. Si esa extracción falla,
+se intenta la búsqueda mediante yt-dlp. YouTube puede bloquear peticiones o
+cambiar su API: los fallos se muestran junto al buscador.
+
+El audio se descarga antes de reproducirse, dentro de la carpeta temporal del
+motor, y se borra al cerrar normalmente. Se admiten vídeos de menos de 30 minutos
+y hasta 200 MB, no emisiones en directo. La preparación puede tardar; los
+controles siguen disponibles. Se reproduce con el mismo mpv y monitor aislado:
+pausa, búsqueda, volumen, FFT, análisis completo y EQ siguen funcionando.
+Anterior/siguiente recorren el catálogo LAN; para YouTube selecciona otro
+resultado. No se descargan miniaturas externas; la carátula depende del archivo.
 
 mpv solicita el audio por HTTP y mantiene una caché anticipada de hasta 20 segundos
 (límite de 16 MiB). Esto no obliga a esperar 20 segundos antes de empezar.
@@ -81,7 +108,10 @@ a seleccionar la canción. Usa preferentemente Ethernet para el servidor.
 
 ## Espectro, análisis y ecualización
 
-La interfaz, inspirada en un reproductor musical de escritorio, tiene biblioteca lateral oscura, acentos verdes, carátula y una barra de reproducción fija.
+La interfaz de Quickshell adopta un aspecto TUI inspirado en Omarchy/Tokyo Night:
+paneles rectos, tipografía monoespaciada, acentos azules, biblioteca lateral,
+carátula y barra de reproducción fija. Los colores se definen en los QML del
+proyecto; no se modifica el tema del escritorio ni se requiere tener Omarchy.
 Las portadas se extraen de las imágenes incrustadas en el archivo. Para vídeos sin
 carátula se utiliza un fotograma; si no hay imagen, aparece un diseño de disco.
 Título, artista y álbum se leen de las etiquetas, cuando existen. No se consultan

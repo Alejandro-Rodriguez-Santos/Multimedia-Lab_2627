@@ -10,19 +10,19 @@ Slider {
         y: control.horizontal ? (control.height - height) / 2 : control.topPadding
         width: control.horizontal ? control.availableWidth : 5
         height: control.horizontal ? 5 : control.availableHeight
-        radius: 3; color: "#535353"
+        radius: 0; color: "#414868"
         Rectangle {
             width: control.horizontal ? parent.width * control.position : parent.width
             height: control.horizontal ? parent.height : parent.height * control.position
             y: control.horizontal ? 0 : parent.height - height
-            radius: 3; color: "#1ed760"
+            radius: 0; color: "#7aa2f7"
         }
     }
     handle: Rectangle {
         x: control.horizontal ? control.leftPadding + control.visualPosition * (control.availableWidth - width) : (control.width - width) / 2
         y: control.horizontal ? (control.height - height) / 2 : control.topPadding + control.visualPosition * (control.availableHeight - height)
-        width: 14; height: 14; radius: 7
-        color: control.pressed ? "#ffffff" : "#1ed760"
-        border.color: "#1ed760"
+        width: 12; height: 12; radius: 2
+        color: control.pressed ? "#c0caf5" : "#7aa2f7"
+        border.color: "#7aa2f7"
     }
 }

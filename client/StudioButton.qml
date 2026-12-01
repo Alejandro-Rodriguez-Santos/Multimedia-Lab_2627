@@ -4,12 +4,13 @@ import QtQuick.Controls.Basic
 Button {
     id: control
     property bool accent: false
-    implicitHeight: 38
-    leftPadding: 16
-    rightPadding: 16
+    implicitHeight: 34
+    leftPadding: 12
+    rightPadding: 12
     contentItem: Text {
         text: control.text
-        color: !control.enabled ? "#666666" : control.accent ? "#07150d" : "#f4f4f4"
+        color: !control.enabled ? "#565f89" : control.accent ? "#13141c" : "#b4bee6"
+        font.family: "JetBrainsMono Nerd Font"
         font.pixelSize: 12
         font.weight: Font.DemiBold
         horizontalAlignment: Text.AlignHCenter
@@ -17,9 +18,9 @@ Button {
         elide: Text.ElideRight
     }
     background: Rectangle {
-        radius: height / 2
-        color: control.accent ? (control.hovered ? "#3be477" : "#1ed760") : (control.hovered ? "#333333" : "#242424")
+        radius: 2
+        color: control.accent ? (control.hovered ? "#9bb8fa" : "#7aa2f7") : (control.hovered ? "#292e42" : "#1a1b26")
         opacity: control.enabled ? 1 : 0.55
-        border.color: "transparent"
+        border.color: control.accent ? "#7aa2f7" : "#414868"
     }
 }
