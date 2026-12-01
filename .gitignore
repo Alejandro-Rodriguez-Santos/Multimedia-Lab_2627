@@ -3,5 +3,5 @@ __pycache__/
 media/*
 !media/.gitkeep
 /AGENTS.md
-/docs
-/AGENTS.md
+/docs/
+/Laboratorio_memoria.pdf
