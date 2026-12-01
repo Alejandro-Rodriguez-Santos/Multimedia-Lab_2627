@@ -139,7 +139,7 @@ ShellRoot {
     }
 
     FloatingWindow {
-        title: "karaoke-lan :: audio"
+        title: "reproductor-lan :: audio"
         visible: true
         implicitWidth: 1220
         implicitHeight: 900
@@ -167,7 +167,7 @@ ShellRoot {
                 }
                 ColumnLayout {
                     spacing: 0
-                    Label { text: "karaoke-lan"; color: "#c0caf5"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 15; font.bold: true }
+                    Label { text: "reproductor-lan"; color: "#c0caf5"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 15; font.bold: true }
                     Label { text: "audio / lan / studio"; color: "#565f89"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10 }
                 }
                 Item { Layout.fillWidth: true }
@@ -277,7 +277,7 @@ ShellRoot {
                         radius: 2; color: "#1a1b26"; border.color: "#414868"; clip: true
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 20; spacing: 12
-                            Label { text: "~/karaoke-lan  >  " + ["inicio", "análisis", "ecualizador"][root.page]; color: "#7aa2f7"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true }
+                            Label { text: "~/reproductor-lan  >  " + ["inicio", "análisis", "ecualizador"][root.page]; color: "#7aa2f7"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 11; font.bold: true }
                             RowLayout {
                                 Layout.fillWidth: true
                                 StudioButton { text: "LAN"; accent: !root.youtubeMode; onClicked: root.showLan() }

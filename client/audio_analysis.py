@@ -87,11 +87,11 @@ class AudioMonitor:
         self.capture = None
         self.worker = None
         self.stopping = False
-        self.name = f"karaoke_{os.getpid()}"
+        self.name = f"music_lan_{os.getpid()}"
         try:
             target = output or self.pactl("get-default-sink")
             self.modules.append(self.pactl("load-module", "module-null-sink", f"sink_name={self.name}",
-                                           "rate=48000", "channels=2", "sink_properties=device.description=Karaoke-LAN"))
+                                            "rate=48000", "channels=2", "sink_properties=device.description=Reproductor-LAN"))
             self.modules.append(self.pactl("load-module", "module-loopback", f"source={self.name}.monitor",
                                            f"sink={target}", "latency_msec=30", "source_dont_move=true"))
             self.capture = subprocess.Popen(["parec", f"--device={self.name}.monitor", "--raw",

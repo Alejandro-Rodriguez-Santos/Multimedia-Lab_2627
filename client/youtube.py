@@ -2,7 +2,7 @@
 
 Source: Stan-breaks/ytsurf, commit 5f056b3ff77cbdf05bb057bcca527606c3d97030.
 Python adaptation: recursive videoRenderer extraction, bounded results;
-yt-dlp fallback and temporary audio preparation added for Karaoke LAN.
+yt-dlp fallback and temporary audio preparation added for Reproductor LAN.
 See third_party/ytsurf/NOTICE.md and LICENSE.
 """
 import json

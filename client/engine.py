@@ -39,7 +39,7 @@ class Engine:
         command = ["mpv", "--no-config", "--idle=yes", "--no-video", "--no-terminal",
                    "--cache=yes", "--cache-secs=20", "--demuxer-max-bytes=16MiB",
                    "--volume=70", f"--input-ipc-server={ipc}"]
-        if os.environ.get("KARAOKE_NULL_AUDIO") == "1":
+        if os.environ.get("MUSIC_LAN_NULL_AUDIO") == "1":
             command.append("--ao=null")
         else:
             try:
@@ -209,7 +209,7 @@ def main():
 
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    with tempfile.TemporaryDirectory(prefix="karaoke-") as directory:
+    with tempfile.TemporaryDirectory(prefix="music-lan-") as directory:
         engine = None
         try:
             engine = Engine(directory)
