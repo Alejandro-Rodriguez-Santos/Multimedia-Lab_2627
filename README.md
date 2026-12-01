@@ -1,4 +1,4 @@
-# Karaoke LAN — Multimedia Lab 2026/27
+# Reproductor LAN — Multimedia Lab 2026/27
 
 Primera fase del proyecto de la UCLM ESI Ciudad Real: streaming de audio entre
 dos PC de la misma red. Quickshell solo presenta la interfaz; un motor Python
@@ -108,7 +108,7 @@ muestra como no disponible, no se sustituye por el bitrate total del vídeo.
 - **Análisis del audio:** espectro animado con 64 bandas logarítmicas de 20 Hz a 20 kHz.
 - **Análisis del audio:** energía relativa de graves (20–250 Hz), medios
   (250 Hz–4 kHz) y agudos (4–20 kHz), nivel RMS, pico de muestras y frecuencia
-  dominante. Esta última no equivale a detección de notas para el karaoke.
+  dominante. Esta última indica el bin más energético, no identifica instrumentos.
 - **Ecualizador:** seis filtros de campana de una octava, ±12 dB, presets
   Plano/Graves/Voz/Brillante. Se aplica en mpv con FFmpeg/lavfi. Un preamplificador
   reduce el nivel por la suma de realces positivos para dejar margen; por eso
@@ -131,7 +131,7 @@ ni expresan el volumen absoluto. La interfaz muestra «—» si no hay una lectu
 reciente (pausa, espera de búfer o captura no disponible), en lugar de reutilizar
 el último valor.
 El monitor y el loopback añaden algo de latencia: no es una medición de laboratorio
-ni una calibración de sincronización para el futuro karaoke.
+ni una calibración temporal precisa.
 
 Si no está disponible la captura, aparece un aviso y se conserva la reproducción
 normal y el ecualizador. No se generan animaciones falsas. Los ajustes del EQ
@@ -150,7 +150,7 @@ Para verificar la captura real con PipeWire/PulseAudio y mpv, sin emitir sonido
 por los altavoces:
 
 ```bash
-KARAOKE_TEST_PULSE=1 python3 -m unittest discover -s tests -v
+MUSIC_LAN_TEST_PULSE=1 python3 -m unittest discover -s tests -v
 ```
 
 En dos equipos, comprueba también arranque, pausa, saltos y reproducción continua.
@@ -163,6 +163,5 @@ Implementado: servidor LAN, catálogo automático, streaming, búfer, controles,
 espectro real, análisis de bandas y EQ de seis bandas en una ventana independiente
 Quickshell. No modifica archivos de configuración del escritorio.
 
-Pendiente: captura del micrófono, detector de afinación, melodías de referencia,
-letras sincronizadas, calibración de latencia y puntuación. Esas funciones se
-añadirán al motor local; la voz no necesita viajar al servidor.
+Posibles mejoras: reconexión ante cortes de red, persistencia de ajustes de
+ecualización y escala de interfaz, y más pruebas de uso entre dos equipos.

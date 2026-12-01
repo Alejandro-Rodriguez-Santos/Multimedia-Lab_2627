@@ -77,7 +77,7 @@ class StreamingTest(unittest.TestCase):
         engine = Path(__file__).resolve().parents[1] / "client" / "engine.py"
         process = subprocess.Popen([sys.executable, str(engine)], stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                   env={**os.environ, "KARAOKE_NULL_AUDIO": "1"})
+                                    env={**os.environ, "MUSIC_LAN_NULL_AUDIO": "1"})
         def cleanup():
             if process.poll() is None:
                 process.kill()

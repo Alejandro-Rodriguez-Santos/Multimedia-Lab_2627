@@ -13,10 +13,10 @@ import wave
 from client.audio_analysis import AudioMonitor, RATE
 
 
-@unittest.skipUnless(os.environ.get("KARAOKE_TEST_PULSE") == "1", "Prueba PulseAudio opt-in")
+@unittest.skipUnless(os.environ.get("MUSIC_LAN_TEST_PULSE") == "1", "Prueba PulseAudio opt-in")
 class MonitorTest(unittest.TestCase):
     def test_actual_player_monitor_and_cleanup(self):
-        output = f"karaoke_test_output_{os.getpid()}"
+        output = f"music_lan_test_output_{os.getpid()}"
         module = AudioMonitor.pactl("load-module", "module-null-sink", f"sink_name={output}")
         self.addCleanup(AudioMonitor.pactl, "unload-module", module)
         events = queue.Queue()
